@@ -3,7 +3,7 @@
   <remote name="mithorium"
           fetch="https://github.com/Mi-Thorium" />
 
-  <!-- 1. DEVICE TREE (Unified Mi8937 untuk ugglite + Common + Camera) -->
+  <!-- 1. DEVICE TREE -->
   <project path="device/xiaomi/Mi8937"
            name="android_device_xiaomi_Mi8937"
            remote="mithorium"
@@ -19,9 +19,10 @@
   <project path="device/xiaomi/mi8937-camera"
            name="android_device_xiaomi_mi8937-camera"
            remote="mithorium"
+           revision="a11/master"
            clone-depth="1" />
 
-  <!-- 2. VENDOR BLOBS (Mi8937 + Common) -->
+  <!-- 2. VENDOR BLOBS -->
   <project path="vendor/xiaomi/Mi8937"
            name="proprietary_vendor_xiaomi_Mi8937"
            remote="mithorium"
@@ -34,14 +35,16 @@
            revision="a11/master"
            clone-depth="1" />
 
-  <!-- 3. KERNEL & WLAN DRIVER (memakai branch default repo Mi-Thorium) -->
+  <!-- 3. KERNEL & WLAN DRIVER (sesuai screenshot repo Mi-Thorium) -->
   <project path="kernel/xiaomi/msm8937"
            name="kernel_msm-4.9"
            remote="mithorium"
+           revision="mithorium/a14/master"
            clone-depth="1" />
 
   <project path="vendor/qcom/opensource/wlan/prima"
            name="vendor_qcom_opensource_wlan_prima"
            remote="mithorium"
+           revision="wlan/LA.UM.9.6.4/mithorium/master"
            clone-depth="1" />
 </manifest>
