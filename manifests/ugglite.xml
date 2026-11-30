@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="mithorium"
+          fetch="https://github.com/Mi-Thorium"
+          revision="a11/master" />
+
+  <!-- Device tree keluarga Mi8937 / ugglite -->
+  <project path="device/xiaomi/Mi8937"
+           name="android_device_xiaomi_Mi8937"
+           remote="mithorium"
+           clone-depth="1" />
+
+  <!-- Kernel tree keluarga Mi8937 / ugglite -->
+  <project path="kernel/xiaomi/msm8937"
+           name="android_kernel_xiaomi_msm8937"
+           remote="mithorium"
+           clone-depth="1" />
+
+  <!-- Tambahkan vendor tree ugglite kamu di sini:
+  <project path="vendor/xiaomi/ugglite"
+           name="GANTI_USER_GITHUB/android_vendor_xiaomi_ugglite"
+           remote="github"
+           revision="a11"
+           clone-depth="1" />
+  -->
+</manifest>
