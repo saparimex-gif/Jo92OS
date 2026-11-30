@@ -1,0 +1,75 @@
+name: Build JO92OS (Android 11 - ugglite)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: "Build variant (userdebug atau user)"
+        required: true
+        default: "userdebug"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout JO92OS repo
+        uses: actions/checkout@v4
+
+      - name: Free up disk space on runner
+        run: |
+          sudo apt-get clean
+          sudo rm -rf /usr/share/dotnet /etc/ImageMagick-* /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          docker system prune -af --volumes || true
+          df -h
+
+      - name: Install build packages & repo tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libsdl1.2-dev libssl-dev libxml2 \
+            libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/.local/bin/repo
+          chmod a+rx ~/.local/bin/repo
+          export PATH="~/.local/bin:$PATH"
+
+      - name: Initialize AOSP 11 source & local manifest
+        run: |
+          export PATH="~/.local/bin:$PATH"
+          mkdir -p ~/aosp && cd ~/aosp
+          git config --global user.name "JO92OS Builder"
+          git config --global user.email "builder@jo92os.local"
+          repo init -u https://android.googlesource.com/platform/manifest -b android-11.0.0_r48 --depth=1
+          mkdir -p .repo/local_manifests
+          cp "$GITHUB_WORKSPACE/manifests/ugglite.xml" .repo/local_manifests/ugglite.xml
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch
+
+      - name: Apply JO92OS patches & overlays
+        run: |
+          cd ~/aosp
+          chmod +x "$GITHUB_WORKSPACE/patches/apply_patches.sh"
+          "$GITHUB_WORKSPACE/patches/apply_patches.sh" ~/aosp "$GITHUB_WORKSPACE/overlay/JO92OS"
+
+      - name: Setup ccache & build JO92OS for ugglite
+        env:
+          USE_CCACHE: "1"
+          CCACHE_EXEC: "/usr/bin/ccache"
+          CCACHE_DIR: "/home/runner/ccache"
+          BUILD_VARIANT: "${{ github.event.inputs.build_variant }}"
+        run: |
+          cd ~/aosp
+          ccache -M 10G
+          source build/envsetup.sh
+          lunch aosp_ugglite-${BUILD_VARIANT}
+          mka otapackage -j$(nproc --all)
+
+      - name: Upload build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JO92OS-ugglite-out
+          path: |
+            ~/aosp/out/target/product/ugglite/*ota*.zip
+            ~/aosp/out/target/product/ugglite/*.img
+          if-no-files-found: ignore
