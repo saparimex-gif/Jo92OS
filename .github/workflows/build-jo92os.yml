@@ -43,7 +43,7 @@ jobs:
           repo init -u https://android.googlesource.com/platform/manifest -b android-11.0.0_r48 --depth=1
           mkdir -p .repo/local_manifests
           cp "$GITHUB_WORKSPACE/manifests/ugglite.xml" .repo/local_manifests/ugglite.xml
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          repo sync -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch
 
       - name: Apply JO92OS patches & overlays
         run: |
