@@ -35,7 +35,13 @@
            revision="a11/master"
            clone-depth="1" />
 
-  <!-- 3. KERNEL & WLAN DRIVER (sesuai screenshot repo Mi-Thorium) -->
+  <project path="vendor/xiaomi/mithorium-common-graphics"
+           name="proprietary_vendor_xiaomi_mithorium-common-graphics"
+           remote="mithorium"
+           revision="a11/master"
+           clone-depth="1" />
+
+  <!-- 3. KERNEL & WLAN DRIVER -->
   <project path="kernel/xiaomi/msm8937"
            name="kernel_msm-4.9"
            remote="mithorium"
