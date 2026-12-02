@@ -7,6 +7,7 @@ OVERLAY_DIR="${2:?Path overlay wajib diisi}"
 echo "=== Menerapkan kustomisasi & perbaikan tree JO92OS ==="
 
 DEV_DIR="$AOSP_DIR/device/xiaomi/Mi8937"
+CAM_DIR="$AOSP_DIR/device/xiaomi/mi8937-camera"
 COMMON_DIR="$AOSP_DIR/device/xiaomi/mithorium-common"
 VEND_DEV_DIR="$AOSP_DIR/vendor/xiaomi/Mi8937"
 VEND_COMMON_DIR="$AOSP_DIR/vendor/xiaomi/mithorium-common"
@@ -100,7 +101,45 @@ print("Orphan endif dikomentari:", removed)
 PYEOF
 fi
 
-# 5. Bersihkan dependensi modul Lineage di Android.bp
+# 5. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
+if [ -d "$CAM_DIR" ]; then
+  echo "Memperbaiki path C_INCLUDES ilegal di $CAM_DIR..."
+  python3 - "$CAM_DIR" <<'PYEOF'
+import os, re, sys
+
+root = sys.argv[1]
+bad_tokens = [
+    "/libstagefrighthw",
+    "/mm-core/inc",
+    "/libqservice",
+]
+patched = []
+
+for dirpath, _, filenames in os.walk(root):
+    for fn in filenames:
+        if not fn.endswith(".mk"):
+            continue
+        fp = os.path.join(dirpath, fn)
+        try:
+            with open(fp, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        if not any(tok in text for tok in bad_tokens):
+            continue
+        new_text = text
+        for tok in bad_tokens:
+            new_text = re.sub(r'(?<!\w)' + re.escape(tok) + r'(?=\s|$)', '', new_text)
+        if new_text != text:
+            with open(fp, "w", encoding="utf-8") as f:
+                f.write(new_text)
+            patched.append(fp)
+
+print("File camera .mk diperbaiki:", patched)
+PYEOF
+fi
+
+# 6. Bersihkan dependensi modul Lineage di Android.bp
 for bp_file in \
   "$COMMON_DIR/parts/Android.bp" \
   "$COMMON_DIR/libshim/Android.bp" \
@@ -131,7 +170,7 @@ PYEOF
   fi
 done
 
-# 6. Bersihkan referensi telephony-ext di file .mk dan .bp pada device & vendor Mi8937/mithorium
+# 7. Bersihkan referensi telephony-ext di file .mk dan .bp pada device & vendor Mi8937/mithorium
 for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
@@ -179,7 +218,7 @@ PYEOF
   fi
 done
 
-# 7. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
+# 8. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -210,14 +249,14 @@ else
   exit 1
 fi
 
-# 8. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
+# 9. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
   echo "bootanimation.zip JO92OS disalin."
 fi
 
-# 9. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
+# 10. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -235,7 +274,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
-# 10. Sertakan jo92os.mk di akhir device.mk Mi8937
+# 11. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
