@@ -62,7 +62,7 @@ jobs:
           ccache -M 10G
           source build/envsetup.sh
           lunch aosp_Mi8937-${BUILD_VARIANT}
-          mka otapackage -j$(nproc --all)
+          make otapackage -j$(nproc --all)
 
       - name: Upload build artifacts
         if: always()
