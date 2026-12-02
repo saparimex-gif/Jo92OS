@@ -10,22 +10,22 @@ DEV_DIR="$AOSP_DIR/device/xiaomi/Mi8937"
 COMMON_DIR="$AOSP_DIR/device/xiaomi/mithorium-common"
 KERNEL_DIR="$AOSP_DIR/kernel/xiaomi/mithorium-4.9"
 
-# 1. Init submodule kernel (misal KernelSU/techpack) jika ada
+# 1. Init submodule kernel jika ada
 if [ -d "$KERNEL_DIR/.git" ]; then
   echo "Mengecek submodule kernel di $KERNEL_DIR..."
   git -C "$KERNEL_DIR" submodule update --init --recursive --depth=1 || true
 fi
 
-# 2. Jika KernelSU/kernel/ksu.c tetap tidak ada, nonaktifkan referensi KernelSU di BoardConfigCommon.mk
+# 2. Bersihkan referensi KernelSU jika file ksu.c tidak ada
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ] && [ ! -f "$KERNEL_DIR/kernel/techpack/KernelSU/kernel/ksu.c" ]; then
   echo "KernelSU tidak ditemukan, membersihkan referensi KernelSU di BoardConfigCommon.mk..."
   sed -i '/KernelSU/d' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
 
-# 3. Pastikan SEPolicy.mk tersedia di device/qcom/sepolicy-legacy-um_mithorium
-SEPOL_DIR="$AOSP_DIR/device/qcom/sepolicy-legacy-um_mithorium"
-if [ -d "$SEPOL_DIR" ] && [ ! -f "$SEPOL_DIR/SEPolicy.mk" ] && [ -f "$SEPOL_DIR/sepolicy.mk" ]; then
-  ln -sf sepolicy.mk "$SEPOL_DIR/SEPolicy.mk"
+# 3. Nonaktifkan pemanggilan sepolicy-legacy-um_mithorium yang tidak ter-sync
+if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
+  echo "Menyesuaikan baris sepolicy-legacy-um_mithorium di BoardConfigCommon.mk..."
+  sed -i '/sepolicy-legacy-um_mithorium/d' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
 
 # 4. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
