@@ -98,7 +98,24 @@ print("Orphan endif dikomentari:", removed)
 PYEOF
 fi
 
-# 5. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
+# 5. Perbaiki dependensi org.lineageos.settings.resources di mithorium-common/parts/Android.bp
+PARTS_BP="$COMMON_DIR/parts/Android.bp"
+if [ -f "$PARTS_BP" ]; then
+  echo "Menghapus dependensi org.lineageos.settings.resources di $PARTS_BP..."
+  python3 - "$PARTS_BP" <<'PYEOF'
+import sys, re
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8", errors="replace") as f:
+    content = f.read()
+
+new_content = re.sub(r'\s*"org\.lineageos\.settings\.resources",?', '', content)
+with open(path, "w", encoding="utf-8") as f:
+    f.write(new_content)
+PYEOF
+fi
+
+# 6. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -129,14 +146,14 @@ else
   exit 1
 fi
 
-# 6. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
+# 7. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
   echo "bootanimation.zip JO92OS disalin."
 fi
 
-# 7. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
+# 8. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -154,7 +171,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
-# 8. Sertakan jo92os.mk di akhir device.mk Mi8937
+# 9. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
