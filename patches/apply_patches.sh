@@ -110,6 +110,8 @@ PRODUCT_BRAND := Xiaomi
 PRODUCT_MANUFACTURER := Xiaomi
 PRODUCT_MODEL := Redmi Note 5A Lite
 PRODUCT_GMS_CLIENTID_BASE := android-xiaomi
+
+TARGET_SUPPORTS_64_BIT_APPS := false
 EOF
 
   cat <<'EOF' > "$DEV_DIR/AndroidProducts.mk"
@@ -121,7 +123,7 @@ COMMON_LUNCH_CHOICES := \
     aosp_Mi8937-userdebug \
     aosp_Mi8937-eng
 EOF
-  echo "Produk aosp_Mi8937 berhasil dikonfigurasi."
+  echo "Produk aosp_Mi8937 berhasil dikonfigurasi (32-bit apps / low-RAM)."
 else
   echo "ERROR: Folder $DEV_DIR tidak ditemukan!"
   exit 1
