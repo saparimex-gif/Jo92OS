@@ -3,6 +3,9 @@
   <remote name="mithorium"
           fetch="https://github.com/Mi-Thorium" />
 
+  <remote name="lineage"
+          fetch="https://github.com/LineageOS" />
+
   <!-- 1. DEVICE TREE -->
   <project path="device/xiaomi/Mi8937"
            name="android_device_xiaomi_Mi8937"
@@ -41,8 +44,8 @@
            revision="a11/master"
            clone-depth="1" />
 
-  <!-- 3. KERNEL & WLAN DRIVER -->
-  <project path="kernel/xiaomi/msm8937"
+  <!-- 3. KERNEL (Path sesuai BoardConfigCommon.mk: kernel/xiaomi/mithorium-4.9) & WLAN -->
+  <project path="kernel/xiaomi/mithorium-4.9"
            name="kernel_msm-4.9"
            remote="mithorium"
            revision="mithorium/a14/master"
@@ -52,5 +55,12 @@
            name="vendor_qcom_opensource_wlan_prima"
            remote="mithorium"
            revision="wlan/LA.UM.9.6.4/mithorium/master"
+           clone-depth="1" />
+
+  <!-- 4. QCOM LEGACY SEPOLICY (Path sesuai BoardConfigCommon.mk) -->
+  <project path="device/qcom/sepolicy-legacy-um_mithorium"
+           name="android_device_qcom_sepolicy-legacy-um"
+           remote="lineage"
+           revision="lineage-18.1"
            clone-depth="1" />
 </manifest>
