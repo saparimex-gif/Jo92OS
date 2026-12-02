@@ -16,7 +16,7 @@ if [ -d "$KERNEL_DIR/.git" ]; then
   git -C "$KERNEL_DIR" submodule update --init --recursive --depth=1 || true
 fi
 
-# 2. Komentari baris terkait KernelSU (bukan dihapus mentah agar blok ifeq/endif tidak rusak)
+# 2. Komentari baris terkait KernelSU jika file ksu.c tidak ada
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ] && [ ! -f "$KERNEL_DIR/kernel/techpack/KernelSU/kernel/ksu.c" ]; then
   echo "KernelSU tidak ditemukan, mengomentari baris KernelSU di BoardConfigCommon.mk..."
   sed -i '/KernelSU/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
@@ -28,8 +28,50 @@ if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
   sed -i '/sepolicy-legacy-um_mithorium/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
 
-# 4. Tampilkan baris 75-95 BoardConfigCommon.mk untuk memastikan blok kondisional seimbang
+# 4. Rapikan endif yatim / tidak seimbang di BoardConfigCommon.mk
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
+  echo "Memeriksa keseimbangan blok kondisional di BoardConfigCommon.mk..."
+  python3 - "$COMMON_DIR/BoardConfigCommon.mk" <<'PYEOF'
+import sys, re
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8", errors="replace") as f:
+    lines = f.readlines()
+
+open_re = re.compile(r'^\s*(ifeq|ifneq|ifdef|ifndef)\b')
+endif_re = re.compile(r'^\s*endif\b')
+
+depth = 0
+out = []
+removed = []
+
+for idx, line in enumerate(lines, start=1):
+    stripped = line.lstrip()
+    if stripped.startswith("#"):
+        out.append(line)
+        continue
+    if open_re.match(stripped):
+        depth += 1
+        out.append(line)
+    elif endif_re.match(stripped):
+        if depth > 0:
+            depth -= 1
+            out.append(line)
+        else:
+            removed.append((idx, line.rstrip("\n")))
+            out.append(f"# [JO92OS removed orphan endif at line {idx}] {line}")
+    else:
+        out.append(line)
+
+while depth > 0:
+    depth -= 1
+    out.append("endif\n")
+
+with open(path, "w", encoding="utf-8") as f:
+    f.writelines(out)
+
+print("Orphan endif dikomentari:", removed)
+PYEOF
   echo "=== Cek baris 75-95 BoardConfigCommon.mk ==="
   sed -n '75,95p' "$COMMON_DIR/BoardConfigCommon.mk" || true
 fi
