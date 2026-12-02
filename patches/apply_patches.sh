@@ -4,10 +4,31 @@ set -euo pipefail
 AOSP_DIR="${1:?Path AOSP wajib diisi}"
 OVERLAY_DIR="${2:?Path overlay wajib diisi}"
 
-echo "=== Menerapkan kustomisasi JO92OS ==="
+echo "=== Menerapkan kustomisasi & perbaikan tree JO92OS ==="
 
 DEV_DIR="$AOSP_DIR/device/xiaomi/Mi8937"
+COMMON_DIR="$AOSP_DIR/device/xiaomi/mithorium-common"
+KERNEL_DIR="$AOSP_DIR/kernel/xiaomi/mithorium-4.9"
 
+# 1. Init submodule kernel (misal KernelSU/techpack) jika ada
+if [ -d "$KERNEL_DIR/.git" ]; then
+  echo "Mengecek submodule kernel di $KERNEL_DIR..."
+  git -C "$KERNEL_DIR" submodule update --init --recursive --depth=1 || true
+fi
+
+# 2. Jika KernelSU/kernel/ksu.c tetap tidak ada, nonaktifkan referensi KernelSU di BoardConfigCommon.mk
+if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ] && [ ! -f "$KERNEL_DIR/kernel/techpack/KernelSU/kernel/ksu.c" ]; then
+  echo "KernelSU tidak ditemukan, membersihkan referensi KernelSU di BoardConfigCommon.mk..."
+  sed -i '/KernelSU/d' "$COMMON_DIR/BoardConfigCommon.mk"
+fi
+
+# 3. Pastikan SEPolicy.mk tersedia di device/qcom/sepolicy-legacy-um_mithorium
+SEPOL_DIR="$AOSP_DIR/device/qcom/sepolicy-legacy-um_mithorium"
+if [ -d "$SEPOL_DIR" ] && [ ! -f "$SEPOL_DIR/SEPolicy.mk" ] && [ -f "$SEPOL_DIR/sepolicy.mk" ]; then
+  ln -sf sepolicy.mk "$SEPOL_DIR/SEPolicy.mk"
+fi
+
+# 4. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -30,20 +51,20 @@ COMMON_LUNCH_CHOICES := \
     aosp_Mi8937-userdebug \
     aosp_Mi8937-eng
 EOF
-
-  echo "=== Isi AndroidProducts.mk ==="
-  cat "$DEV_DIR/AndroidProducts.mk"
+  echo "Produk aosp_Mi8937 berhasil dikonfigurasi."
 else
-  echo "PERINGATAN: Folder $DEV_DIR tidak ditemukan!"
+  echo "ERROR: Folder $DEV_DIR tidak ditemukan!"
   exit 1
 fi
 
+# 5. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
   echo "bootanimation.zip JO92OS disalin."
 fi
 
+# 6. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -61,6 +82,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
+# 7. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
