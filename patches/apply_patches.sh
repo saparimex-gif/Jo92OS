@@ -16,13 +16,7 @@ if [ -d "$KERNEL_DIR/.git" ]; then
   git -C "$KERNEL_DIR" submodule update --init --recursive --depth=1 || true
 fi
 
-# 2. Lihat kondisi asli BoardConfigCommon.mk di sekitar baris 65-100 sebelum diedit
-if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
-  echo "=== Isi ASLI baris 65-100 BoardConfigCommon.mk ==="
-  nl -ba "$COMMON_DIR/BoardConfigCommon.mk" | sed -n '65,100p' || true
-fi
-
-# 3. Komentari baris terkait KernelSU dan sepolicy-legacy-um_mithorium
+# 2. Komentari baris terkait KernelSU dan sepolicy-legacy-um_mithorium
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
   if [ ! -f "$KERNEL_DIR/kernel/techpack/KernelSU/kernel/ksu.c" ]; then
     echo "KernelSU tidak ditemukan, mengomentari baris KernelSU di BoardConfigCommon.mk..."
@@ -32,7 +26,7 @@ if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
   sed -i '/sepolicy-legacy-um_mithorium/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
 
-# 4. Rapikan endif yatim / tidak seimbang di BoardConfigCommon.mk
+# 3. Rapikan endif yatim / tidak seimbang di BoardConfigCommon.mk
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
   echo "Memeriksa keseimbangan blok kondisional di BoardConfigCommon.mk..."
   python3 - "$COMMON_DIR/BoardConfigCommon.mk" <<'PYEOF'
@@ -76,8 +70,31 @@ with open(path, "w", encoding="utf-8") as f:
 
 print("Orphan endif dikomentari:", removed)
 PYEOF
-  echo "=== Cek baris 65-100 BoardConfigCommon.mk SETELAH patch ==="
-  nl -ba "$COMMON_DIR/BoardConfigCommon.mk" | sed -n '65,100p' || true
+
+  # 4. Tangani baris error 'Argument missing' di sekitar baris 235 pada BoardConfigCommon.mk
+  python3 - "$COMMON_DIR/BoardConfigCommon.mk" <<'PYEOF'
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8", errors="replace") as f:
+    lines = f.readlines()
+
+start = max(0, 225)
+end = min(len(lines), 245)
+print("=== Isi baris 226-245 BoardConfigCommon.mk sebelum perbaikan argumen ===")
+for i in range(start, end):
+    print(f"{i+1}: {lines[i]}", end="")
+
+# Komentari baris 230-240 jika masih ada baris aktif yang memicu 'Argument missing'
+for i in range(max(0, 229), min(len(lines), 240)):
+    s = lines[i].lstrip()
+    if s and not s.startswith("#") and not s.startswith(("ifeq", "ifneq", "ifdef", "ifndef", "else", "endif")):
+        if "$(" in s or "include" in s or "BOARD_" in s or "TARGET_" in s:
+            lines[i] = f"# [JO92OS] {lines[i]}"
+
+with open(path, "w", encoding="utf-8") as f:
+    f.writelines(f.writelines(lines) if False else lines)
+PYEOF
 fi
 
 # 5. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
