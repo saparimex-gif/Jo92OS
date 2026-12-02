@@ -16,19 +16,25 @@ if [ -d "$KERNEL_DIR/.git" ]; then
   git -C "$KERNEL_DIR" submodule update --init --recursive --depth=1 || true
 fi
 
-# 2. Bersihkan referensi KernelSU jika file ksu.c tidak ada
+# 2. Komentari baris terkait KernelSU (bukan dihapus mentah agar blok ifeq/endif tidak rusak)
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ] && [ ! -f "$KERNEL_DIR/kernel/techpack/KernelSU/kernel/ksu.c" ]; then
-  echo "KernelSU tidak ditemukan, membersihkan referensi KernelSU di BoardConfigCommon.mk..."
-  sed -i '/KernelSU/d' "$COMMON_DIR/BoardConfigCommon.mk"
+  echo "KernelSU tidak ditemukan, mengomentari baris KernelSU di BoardConfigCommon.mk..."
+  sed -i '/KernelSU/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
 
-# 3. Nonaktifkan pemanggilan sepolicy-legacy-um_mithorium yang tidak ter-sync
+# 3. Komentari pemanggilan sepolicy-legacy-um_mithorium jika ada
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
   echo "Menyesuaikan baris sepolicy-legacy-um_mithorium di BoardConfigCommon.mk..."
-  sed -i '/sepolicy-legacy-um_mithorium/d' "$COMMON_DIR/BoardConfigCommon.mk"
+  sed -i '/sepolicy-legacy-um_mithorium/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
 
-# 4. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
+# 4. Tampilkan baris 75-95 BoardConfigCommon.mk untuk memastikan blok kondisional seimbang
+if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
+  echo "=== Cek baris 75-95 BoardConfigCommon.mk ==="
+  sed -n '75,95p' "$COMMON_DIR/BoardConfigCommon.mk" || true
+fi
+
+# 5. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -57,14 +63,14 @@ else
   exit 1
 fi
 
-# 5. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
+# 6. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
   echo "bootanimation.zip JO92OS disalin."
 fi
 
-# 6. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
+# 7. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -82,7 +88,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
-# 7. Sertakan jo92os.mk di akhir device.mk Mi8937
+# 8. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
