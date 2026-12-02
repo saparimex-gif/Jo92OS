@@ -98,22 +98,35 @@ print("Orphan endif dikomentari:", removed)
 PYEOF
 fi
 
-# 5. Perbaiki dependensi org.lineageos.settings.resources di mithorium-common/parts/Android.bp
-PARTS_BP="$COMMON_DIR/parts/Android.bp"
-if [ -f "$PARTS_BP" ]; then
-  echo "Menghapus dependensi org.lineageos.settings.resources di $PARTS_BP..."
-  python3 - "$PARTS_BP" <<'PYEOF'
+# 5. Bersihkan dependensi modul Lineage yang belum ada di AOSP 11 murni
+for bp_file in \
+  "$COMMON_DIR/parts/Android.bp" \
+  "$COMMON_DIR/libshim/Android.bp" \
+  "$DEV_DIR/touch/Android.bp"
+do
+  if [ -f "$bp_file" ]; then
+    echo "Membersihkan dependensi undefined module di $bp_file..."
+    python3 - "$bp_file" <<'PYEOF'
 import sys, re
 
 path = sys.argv[1]
 with open(path, "r", encoding="utf-8", errors="replace") as f:
     content = f.read()
 
-new_content = re.sub(r'\s*"org\.lineageos\.settings\.resources",?', '', content)
+undef_mods = [
+    r'org\.lineageos\.settings\.resources',
+    r'libgui_vendor',
+    r'vendor\.lineage\.touch@1\.0',
+]
+
+for mod in undef_mods:
+    content = re.sub(r'\s*"' + mod + r'",?', '', content)
+
 with open(path, "w", encoding="utf-8") as f:
-    f.write(new_content)
+    f.write(content)
 PYEOF
-fi
+  fi
+done
 
 # 6. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
