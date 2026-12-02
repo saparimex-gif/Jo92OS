@@ -26,9 +26,35 @@ if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
   sed -i '/sepolicy-legacy-um_mithorium/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
 
-# 3. Rapikan endif yatim / tidak seimbang di BoardConfigCommon.mk
+# 3. Komentari blok math_lt PRODUCT_SHIPPING_API_LEVEL yang bikin Argument missing di AOSP 11
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
-  echo "Memeriksa keseimbangan blok kondisional di BoardConfigCommon.mk..."
+  python3 - "$COMMON_DIR/BoardConfigCommon.mk" <<'PYEOF'
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8", errors="replace") as f:
+    lines = f.readlines()
+
+out = []
+skip_block = False
+for line in lines:
+    s = line.lstrip()
+    if "math_lt" in s and "PRODUCT_SHIPPING_API_LEVEL" in s and not s.startswith("#"):
+        skip_block = True
+        out.append(f"# [JO92OS] {line}")
+        continue
+    if skip_block:
+        out.append(f"# [JO92OS] {line}")
+        if s.startswith("endif"):
+            skip_block = False
+        continue
+    out.append(line)
+
+with open(path, "w", encoding="utf-8") as f:
+    f.writelines(out)
+PYEOF
+
+  # 4. Rapikan sisa endif yatim / tidak seimbang setelah blok dikomentari
   python3 - "$COMMON_DIR/BoardConfigCommon.mk" <<'PYEOF'
 import sys, re
 
@@ -69,40 +95,6 @@ with open(path, "w", encoding="utf-8") as f:
     f.writelines(out)
 
 print("Orphan endif dikomentari:", removed)
-PYEOF
-
-  # 4. Perbaiki baris 235 (dan ekspresi Make bermasalah di sekitar baris 232-238)
-  python3 - "$COMMON_DIR/BoardConfigCommon.mk" <<'PYEOF'
-import sys
-
-path = sys.argv[1]
-with open(path, "r", encoding="utf-8", errors="replace") as f:
-    lines = f.readlines()
-
-print("=== Isi baris 228-242 sebelum perbaikan baris 235 ===")
-for i in range(max(0, 227), min(len(lines), 242)):
-    print(f"{i+1}: {lines[i]}", end="")
-
-# Komentari baris 235 secara langsung jika masih aktif dan bukan struktur kondisional Make
-idx_235 = 234
-if 0 <= idx_235 < len(lines):
-    s = lines[idx_235].lstrip()
-    if s and not s.startswith("#") and not s.startswith(("ifeq", "ifneq", "ifdef", "ifndef", "else", "endif")):
-        lines[idx_235] = f"# [JO92OS commented line 235] {lines[idx_235]}"
-
-# Jika ada baris aktif lain di rentang 231-238 yang mengandung $(call / include / BOARD_ / TARGET_
-for i in range(max(0, 230), min(len(lines), 238)):
-    s = lines[i].lstrip()
-    if s and not s.startswith("#") and not s.startswith(("ifeq", "ifneq", "ifdef", "ifndef", "else", "endif")):
-        if any(tok in s for tok in ("$(call", "include ", "BOARD_SEPOLICY", "SEPOLICY")):
-            lines[i] = f"# [JO92OS] {lines[i]}"
-
-with open(path, "w", encoding="utf-8") as f:
-    f.writelines(lines)
-
-print("=== Isi baris 228-242 SETELAH perbaikan baris 235 ===")
-for i in range(max(0, 227), min(len(lines), 242)):
-    print(f"{i+1}: {lines[i]}", end="")
 PYEOF
 fi
 
