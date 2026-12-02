@@ -16,14 +16,18 @@ if [ -d "$KERNEL_DIR/.git" ]; then
   git -C "$KERNEL_DIR" submodule update --init --recursive --depth=1 || true
 fi
 
-# 2. Komentari baris terkait KernelSU jika file ksu.c tidak ada
-if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ] && [ ! -f "$KERNEL_DIR/kernel/techpack/KernelSU/kernel/ksu.c" ]; then
-  echo "KernelSU tidak ditemukan, mengomentari baris KernelSU di BoardConfigCommon.mk..."
-  sed -i '/KernelSU/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
+# 2. Lihat kondisi asli BoardConfigCommon.mk di sekitar baris 65-100 sebelum diedit
+if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
+  echo "=== Isi ASLI baris 65-100 BoardConfigCommon.mk ==="
+  nl -ba "$COMMON_DIR/BoardConfigCommon.mk" | sed -n '65,100p' || true
 fi
 
-# 3. Komentari pemanggilan sepolicy-legacy-um_mithorium jika ada
+# 3. Komentari baris terkait KernelSU dan sepolicy-legacy-um_mithorium
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
+  if [ ! -f "$KERNEL_DIR/kernel/techpack/KernelSU/kernel/ksu.c" ]; then
+    echo "KernelSU tidak ditemukan, mengomentari baris KernelSU di BoardConfigCommon.mk..."
+    sed -i '/KernelSU/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
+  fi
   echo "Menyesuaikan baris sepolicy-legacy-um_mithorium di BoardConfigCommon.mk..."
   sed -i '/sepolicy-legacy-um_mithorium/s/^/# /' "$COMMON_DIR/BoardConfigCommon.mk"
 fi
@@ -72,8 +76,8 @@ with open(path, "w", encoding="utf-8") as f:
 
 print("Orphan endif dikomentari:", removed)
 PYEOF
-  echo "=== Cek baris 75-95 BoardConfigCommon.mk ==="
-  sed -n '75,95p' "$COMMON_DIR/BoardConfigCommon.mk" || true
+  echo "=== Cek baris 65-100 BoardConfigCommon.mk SETELAH patch ==="
+  nl -ba "$COMMON_DIR/BoardConfigCommon.mk" | sed -n '65,100p' || true
 fi
 
 # 5. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
