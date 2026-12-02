@@ -71,7 +71,7 @@ with open(path, "w", encoding="utf-8") as f:
 print("Orphan endif dikomentari:", removed)
 PYEOF
 
-  # 4. Tangani baris error 'Argument missing' di sekitar baris 235 pada BoardConfigCommon.mk
+  # 4. Perbaiki baris 235 (dan ekspresi Make bermasalah di sekitar baris 232-238)
   python3 - "$COMMON_DIR/BoardConfigCommon.mk" <<'PYEOF'
 import sys
 
@@ -79,21 +79,30 @@ path = sys.argv[1]
 with open(path, "r", encoding="utf-8", errors="replace") as f:
     lines = f.readlines()
 
-start = max(0, 225)
-end = min(len(lines), 245)
-print("=== Isi baris 226-245 BoardConfigCommon.mk sebelum perbaikan argumen ===")
-for i in range(start, end):
+print("=== Isi baris 228-242 sebelum perbaikan baris 235 ===")
+for i in range(max(0, 227), min(len(lines), 242)):
     print(f"{i+1}: {lines[i]}", end="")
 
-# Komentari baris 230-240 jika masih ada baris aktif yang memicu 'Argument missing'
-for i in range(max(0, 229), min(len(lines), 240)):
+# Komentari baris 235 secara langsung jika masih aktif dan bukan struktur kondisional Make
+idx_235 = 234
+if 0 <= idx_235 < len(lines):
+    s = lines[idx_235].lstrip()
+    if s and not s.startswith("#") and not s.startswith(("ifeq", "ifneq", "ifdef", "ifndef", "else", "endif")):
+        lines[idx_235] = f"# [JO92OS commented line 235] {lines[idx_235]}"
+
+# Jika ada baris aktif lain di rentang 231-238 yang mengandung $(call / include / BOARD_ / TARGET_
+for i in range(max(0, 230), min(len(lines), 238)):
     s = lines[i].lstrip()
     if s and not s.startswith("#") and not s.startswith(("ifeq", "ifneq", "ifdef", "ifndef", "else", "endif")):
-        if "$(" in s or "include" in s or "BOARD_" in s or "TARGET_" in s:
+        if any(tok in s for tok in ("$(call", "include ", "BOARD_SEPOLICY", "SEPOLICY")):
             lines[i] = f"# [JO92OS] {lines[i]}"
 
 with open(path, "w", encoding="utf-8") as f:
-    f.writelines(f.writelines(lines) if False else lines)
+    f.writelines(lines)
+
+print("=== Isi baris 228-242 SETELAH perbaikan baris 235 ===")
+for i in range(max(0, 227), min(len(lines), 242)):
+    print(f"{i+1}: {lines[i]}", end="")
 PYEOF
 fi
 
