@@ -65,6 +65,11 @@ jobs:
           lunch aosp_Mi8937-${BUILD_VARIANT}
           mkdir -p out/target/product/Mi8937
           : > out/target/product/Mi8937/kernel
+
+          echo "=== [JO92OS] Dry-run cek missing target/dependency ==="
+          make -n otapackage
+
+          echo "=== [JO92OS] Build asli otapackage ==="
           make otapackage -j$(nproc --all)
 
       - name: Upload build artifacts
