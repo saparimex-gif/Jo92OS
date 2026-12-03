@@ -131,7 +131,40 @@ if [ -d "$GPS_HW_DIR" ]; then
   find "$GPS_HW_DIR" -name "Android.mk" -exec sh -c 'printf "# Disabled by JO92OS\n" > "$1"' _ {} \;
 fi
 
-# 7. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
+# 7. Bersihkan referensi libgui_vendor pada Android.mk di mithorium-common
+if [ -d "$COMMON_DIR" ]; then
+  python3 - "$COMMON_DIR" <<'PYEOF'
+import os, sys
+
+root = sys.argv[1]
+patched = []
+for dirpath, _, filenames in os.walk(root):
+    for fn in filenames:
+        if not fn.endswith(".mk"):
+            continue
+        fp = os.path.join(dirpath, fn)
+        try:
+            with open(fp, "r", encoding="utf-8", errors="replace") as f:
+                lines = f.readlines()
+        except OSError:
+            continue
+        if not any("libgui_vendor" in l for l in lines):
+            continue
+        new_lines = []
+        for l in lines:
+            if "libgui_vendor" in l and not l.lstrip().startswith("#"):
+                new_lines.append(f"# [JO92OS] {l}")
+            else:
+                new_lines.append(l)
+        with open(fp, "w", encoding="utf-8") as f:
+            f.writelines(new_lines)
+        patched.append(fp)
+if patched:
+    print("Referensi libgui_vendor dikomentari di:", patched)
+PYEOF
+fi
+
+# 8. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
 if [ -d "$CAM_DIR" ]; then
   echo "Memperbaiki path C_INCLUDES ilegal di $CAM_DIR..."
   python3 - "$CAM_DIR" <<'PYEOF'
@@ -169,7 +202,7 @@ print("File camera .mk diperbaiki:", patched)
 PYEOF
 fi
 
-# 8. Bersihkan dependensi modul Lineage di Android.bp
+# 9. Bersihkan dependensi modul Lineage di Android.bp
 for bp_file in \
   "$COMMON_DIR/parts/Android.bp" \
   "$COMMON_DIR/libshim/Android.bp" \
@@ -200,7 +233,7 @@ PYEOF
   fi
 done
 
-# 9. Bersihkan referensi telephony-ext di file .mk dan .bp pada device & vendor Mi8937/mithorium
+# 10. Bersihkan referensi telephony-ext di file .mk dan .bp pada device & vendor Mi8937/mithorium
 for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
@@ -248,7 +281,70 @@ PYEOF
   fi
 done
 
-# 10. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
+# 11. Tambahkan rule build kernel ke $(PRODUCT_OUT)/kernel agar boot.img tidak gagal
+if [ -d "$DEV_DIR" ] && [ -d "$KERNEL_DIR" ]; then
+  echo "Menambahkan rule kompilasi kernel untuk $(PRODUCT_OUT)/kernel..."
+  cat <<'EOF' > "$DEV_DIR/kernel_build.mk"
+ifeq ($(TARGET_PREBUILT_KERNEL),)
+JO92OS_KERNEL_SRC := kernel/xiaomi/mithorium-4.9
+JO92OS_KERNEL_OUT := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ
+JO92OS_KERNEL_BIN := $(PRODUCT_OUT)/kernel
+
+JO92OS_GCC_DIR := $(abspath prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin)
+JO92OS_CLANG_DIR := $(abspath prebuilts/clang/host/linux-x86)
+
+$(JO92OS_KERNEL_BIN):
+	@echo "=== [JO92OS] Mengompilasi kernel mithorium-4.9 ==="
+	@mkdir -p $(JO92OS_KERNEL_OUT) $(dir $@)
+	@DEFCONF=$$(ls $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*ugglite* $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*mithorium* $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*msm8937* 2>/dev/null | head -n 1); \
+	if [ -z "$$DEFCONF" ]; then \
+		DEFCONF=$$(ls $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*_defconfig 2>/dev/null | head -n 1); \
+	fi; \
+	DEFNAME=$$(basename "$$DEFCONF"); \
+	echo "Menggunakan defconfig: $$DEFNAME"; \
+	CLANG_BIN=$$(find $(JO92OS_CLANG_DIR) -maxdepth 3 -name "clang" -type f 2>/dev/null | head -n 1); \
+	if [ -n "$$CLANG_BIN" ] && [ -d "$(JO92OS_GCC_DIR)" ]; then \
+		CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
+		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 CC="$$CLANG_BIN" "$$DEFNAME"; \
+		CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
+		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 CC="$$CLANG_BIN" -j$$(nproc --all); \
+	elif [ -d "$(JO92OS_GCC_DIR)" ]; then \
+		CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
+		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 "$$DEFNAME"; \
+		CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
+		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 -j$$(nproc --all); \
+	else \
+		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 "$$DEFNAME"; \
+		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 -j$$(nproc --all); \
+	fi; \
+	for img in \
+		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image.gz-dtb" \
+		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image.dtb" \
+		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image.gz" \
+		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image"; do \
+		if [ -f "$$img" ]; then \
+			cp "$$img" "$@"; \
+			echo "Kernel tersalin ke $@ dari $$img"; \
+			break; \
+		fi; \
+	done
+endif
+EOF
+
+  if [ -f "$DEV_DIR/Android.mk" ]; then
+    if ! grep -q "kernel_build.mk" "$DEV_DIR/Android.mk"; then
+      echo "" >> "$DEV_DIR/Android.mk"
+      echo 'include $(LOCAL_PATH)/kernel_build.mk' >> "$DEV_DIR/Android.mk"
+    fi
+  else
+    cat <<'EOF' > "$DEV_DIR/Android.mk"
+LOCAL_PATH := $(call my-dir)
+include $(LOCAL_PATH)/kernel_build.mk
+EOF
+  fi
+fi
+
+# 12. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -279,14 +375,14 @@ else
   exit 1
 fi
 
-# 11. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
+# 13. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
   echo "bootanimation.zip JO92OS disalin."
 fi
 
-# 12. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
+# 14. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -304,7 +400,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
-# 13. Sertakan jo92os.mk di akhir device.mk Mi8937
+# 15. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
