@@ -14,6 +14,7 @@ VEND_COMMON_DIR="$AOSP_DIR/vendor/xiaomi/mithorium-common"
 GPS_HW_DIR="$AOSP_DIR/hardware/qcom/gps"
 PRIMA_MK="$AOSP_DIR/vendor/qcom/opensource/wlan/prima/Android.mk"
 KERNEL_DIR="$AOSP_DIR/kernel/xiaomi/mithorium-4.9"
+ANT_PERM_DIR="$AOSP_DIR/external/ant-wireless/antradio-library"
 
 # 1. Komentari baris terkait KernelSU dan sepolicy-legacy-um_mithorium
 if [ -f "$COMMON_DIR/BoardConfigCommon.mk" ]; then
@@ -91,7 +92,17 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 4. Hindari error AndroidKernelModule.mk di wlan/prima/Android.mk
+# 4. Sediakan file stub com.dsi.ant.antradio_library.xml agar Ninja tidak gagal saat menyalin permission
+mkdir -p "$ANT_PERM_DIR"
+cat <<'EOF' > "$ANT_PERM_DIR/com.dsi.ant.antradio_library.xml"
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <library name="com.dsi.ant.antradio_library"
+             file="/system/framework/com.dsi.ant.antradio_library.jar"/>
+</permissions>
+EOF
+
+# 5. Hindari error AndroidKernelModule.mk di wlan/prima/Android.mk
 if [ -f "$PRIMA_MK" ] && [ ! -f "$AOSP_DIR/device/qcom/common/dlkm/AndroidKernelModule.mk" ]; then
   python3 - "$PRIMA_MK" <<'PYEOF'
 import sys
@@ -112,12 +123,12 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 5. Cegah bentrok modul GPS (libloc_core)
+# 6. Cegah bentrok modul GPS (libloc_core)
 if [ -d "$GPS_HW_DIR" ]; then
   find "$GPS_HW_DIR" -name "Android.mk" -exec sh -c 'printf "# Disabled by JO92OS\n" > "$1"' _ {} \;
 fi
 
-# 6. Bersihkan referensi libgui_vendor dan libqti_vndfwk_detect pada Android.mk / Android.bp
+# 7. Bersihkan referensi libgui_vendor dan libqti_vndfwk_detect pada Android.mk / Android.bp
 for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
@@ -163,7 +174,7 @@ PYEOF
   fi
 done
 
-# 7. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
+# 8. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
 if [ -d "$CAM_DIR" ]; then
   python3 - "$CAM_DIR" <<'PYEOF'
 import os, re, sys
@@ -192,7 +203,7 @@ for dirpath, _, filenames in os.walk(root):
 PYEOF
 fi
 
-# 8. Bersihkan dependensi modul Lineage di Android.bp
+# 9. Bersihkan dependensi modul Lineage di Android.bp
 for bp_file in \
   "$COMMON_DIR/parts/Android.bp" \
   "$COMMON_DIR/libshim/Android.bp" \
@@ -221,7 +232,7 @@ PYEOF
   fi
 done
 
-# 9. Bersihkan referensi telephony-ext di file .mk dan .bp
+# 10. Bersihkan referensi telephony-ext di file .mk dan .bp
 for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
@@ -259,7 +270,7 @@ PYEOF
   fi
 done
 
-# 10. Komentari include rootdir/kernel_build.mk yang tidak ada di Mi8937/Android.mk
+# 11. Komentari include rootdir/kernel_build.mk yang tidak ada di Mi8937/Android.mk
 mkdir -p "$DEV_DIR/rootdir"
 printf "# Stub by JO92OS\n" > "$DEV_DIR/rootdir/kernel_build.mk"
 if [ -f "$DEV_DIR/Android.mk" ]; then
@@ -280,7 +291,7 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 11. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
+# 12. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -310,13 +321,13 @@ else
   exit 1
 fi
 
-# 12. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
+# 13. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
 fi
 
-# 13. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
+# 14. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -334,7 +345,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
-# 14. Sertakan jo92os.mk di akhir device.mk Mi8937
+# 15. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
