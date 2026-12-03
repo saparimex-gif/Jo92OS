@@ -117,32 +117,51 @@ if [ -d "$GPS_HW_DIR" ]; then
   find "$GPS_HW_DIR" -name "Android.mk" -exec sh -c 'printf "# Disabled by JO92OS\n" > "$1"' _ {} \;
 fi
 
-# 6. Bersihkan referensi libgui_vendor pada Android.mk di mithorium-common
-if [ -d "$COMMON_DIR" ]; then
-  python3 - "$COMMON_DIR" <<'PYEOF'
-import os, sys
+# 6. Bersihkan referensi libgui_vendor dan libqti_vndfwk_detect pada Android.mk / Android.bp
+for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
+  if [ -d "$target_dir" ]; then
+    python3 - "$target_dir" <<'PYEOF'
+import os, re, sys
 
 root = sys.argv[1]
+bad_tokens = ["libgui_vendor", "libqti_vndfwk_detect", "qti_vndfwk_detect"]
+
 for dirpath, _, filenames in os.walk(root):
     for fn in filenames:
-        if not fn.endswith(".mk"):
+        if not fn.endswith((".mk", ".bp")):
             continue
         fp = os.path.join(dirpath, fn)
         try:
             with open(fp, "r", encoding="utf-8", errors="replace") as f:
-                lines = f.readlines()
+                text = f.read()
         except OSError:
             continue
-        if not any("libgui_vendor" in l for l in lines):
+        if not any(tok in text for tok in bad_tokens):
             continue
-        new_lines = [
-            f"# [JO92OS] {l}" if ("libgui_vendor" in l and not l.lstrip().startswith("#")) else l
-            for l in lines
-        ]
-        with open(fp, "w", encoding="utf-8") as f:
-            f.writelines(new_lines)
+        lines = text.splitlines(keepends=True)
+        new_lines = []
+        for line in lines:
+            if any(tok in line for tok in bad_tokens):
+                if fn.endswith(".bp"):
+                    cleaned = line
+                    for tok in bad_tokens:
+                        cleaned = re.sub(r'\s*"?' + re.escape(tok) + r'"?,?', '', cleaned)
+                    new_lines.append(cleaned)
+                else:
+                    s = line.lstrip()
+                    if not s.startswith("#"):
+                        new_lines.append(f"# [JO92OS] {line}")
+                    else:
+                        new_lines.append(line)
+            else:
+                new_lines.append(line)
+        new_text = "".join(new_lines)
+        if new_text != text:
+            with open(fp, "w", encoding="utf-8") as f:
+                f.write(new_text)
 PYEOF
-fi
+  fi
+done
 
 # 7. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
 if [ -d "$CAM_DIR" ]; then
@@ -192,6 +211,7 @@ for mod in [
     r'libgui_vendor',
     r'vendor\.lineage\.touch@1\.0',
     r'telephony-ext',
+    r'libqti_vndfwk_detect',
 ]:
     content = re.sub(r'\s*"' + mod + r'",?', '', content)
 
