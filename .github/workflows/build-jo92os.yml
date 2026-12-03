@@ -56,6 +56,7 @@ jobs:
           USE_CCACHE: "1"
           CCACHE_EXEC: "/usr/bin/ccache"
           CCACHE_DIR: "/home/runner/ccache"
+          ALLOW_MISSING_DEPENDENCIES: "true"
           BUILD_VARIANT: "${{ github.event.inputs.build_variant }}"
         run: |
           cd ~/aosp
