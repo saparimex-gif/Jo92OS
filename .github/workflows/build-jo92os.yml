@@ -66,8 +66,10 @@ jobs:
           mkdir -p out/target/product/Mi8937
           : > out/target/product/Mi8937/kernel
 
-          echo "=== [JO92OS] Dry-run cek missing target/dependency ==="
-          make -n otapackage
+          if [ -f "out/combined-aosp_Mi8937.ninja" ] && [ -x "prebuilts/build-tools/linux-x86/bin/ninja" ]; then
+            echo "=== [JO92OS] Dry-run ninja cek missing target ==="
+            prebuilts/build-tools/linux-x86/bin/ninja -f out/combined-aosp_Mi8937.ninja -n otapackage || true
+          fi
 
           echo "=== [JO92OS] Build asli otapackage ==="
           make otapackage -j$(nproc --all)
