@@ -281,62 +281,11 @@ PYEOF
   fi
 done
 
-# 11. Tambahkan rule build kernel ke $(PRODUCT_OUT)/kernel agar boot.img tidak gagal
-if [ -d "$DEV_DIR" ] && [ -d "$KERNEL_DIR" ]; then
-  echo "Menambahkan rule kompilasi kernel untuk $(PRODUCT_OUT)/kernel..."
-  cat <<'EOF' > "$DEV_DIR/kernel_build.mk"
-ifeq ($(TARGET_PREBUILT_KERNEL),)
-JO92OS_KERNEL_SRC := kernel/xiaomi/mithorium-4.9
-JO92OS_KERNEL_OUT := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ
-JO92OS_KERNEL_BIN := $(PRODUCT_OUT)/kernel
-
-JO92OS_GCC_DIR := $(abspath prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin)
-JO92OS_CLANG_DIR := $(abspath prebuilts/clang/host/linux-x86)
-
-$(JO92OS_KERNEL_BIN):
-	@echo "=== [JO92OS] Mengompilasi kernel mithorium-4.9 ==="
-	@mkdir -p $(JO92OS_KERNEL_OUT) $(dir $@)
-	@DEFCONF=$$(ls $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*ugglite* $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*mithorium* $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*msm8937* 2>/dev/null | head -n 1); \
-	if [ -z "$$DEFCONF" ]; then \
-		DEFCONF=$$(ls $(JO92OS_KERNEL_SRC)/arch/arm64/configs/*_defconfig 2>/dev/null | head -n 1); \
-	fi; \
-	DEFNAME=$$(basename "$$DEFCONF"); \
-	echo "Menggunakan defconfig: $$DEFNAME"; \
-	CLANG_BIN=$$(find $(JO92OS_CLANG_DIR) -maxdepth 3 -name "clang" -type f 2>/dev/null | head -n 1); \
-	if [ -n "$$CLANG_BIN" ] && [ -d "$(JO92OS_GCC_DIR)" ]; then \
-		CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
-		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 CC="$$CLANG_BIN" "$$DEFNAME"; \
-		CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
-		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 CC="$$CLANG_BIN" -j$$(nproc --all); \
-	elif [ -d "$(JO92OS_GCC_DIR)" ]; then \
-		CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
-		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 "$$DEFNAME"; \
-		CROSS_COMPILE="$(JO92OS_GCC_DIR)/aarch64-linux-android-" \
-		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 -j$$(nproc --all); \
-	else \
-		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 "$$DEFNAME"; \
-		$(MAKE) -C $(JO92OS_KERNEL_SRC) O=$(abspath $(JO92OS_KERNEL_OUT)) ARCH=arm64 -j$$(nproc --all); \
-	fi; \
-	for img in \
-		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image.gz-dtb" \
-		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image.dtb" \
-		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image.gz" \
-		"$(JO92OS_KERNEL_OUT)/arch/arm64/boot/Image"; do \
-		if [ -f "$$img" ]; then \
-			cp "$$img" "$@"; \
-			echo "Kernel tersalin ke $@ dari $$img"; \
-			break; \
-		fi; \
-	done
-endif
-EOF
-
-  # Buat stub kosong rootdir/kernel_build.mk dan komentari include lama yang mengarah ke rootdir/kernel_build.mk
-  mkdir -p "$DEV_DIR/rootdir"
-  printf "# Stub by JO92OS\n" > "$DEV_DIR/rootdir/kernel_build.mk"
-
-  if [ -f "$DEV_DIR/Android.mk" ]; then
-    python3 - "$DEV_DIR/Android.mk" <<'PYEOF'
+# 11. Komentari include rootdir/kernel_build.mk yang tidak ada di Mi8937/Android.mk
+mkdir -p "$DEV_DIR/rootdir"
+printf "# Stub by JO92OS\n" > "$DEV_DIR/rootdir/kernel_build.mk"
+if [ -f "$DEV_DIR/Android.mk" ]; then
+  python3 - "$DEV_DIR/Android.mk" <<'PYEOF'
 import sys
 
 path = sys.argv[1]
@@ -353,16 +302,6 @@ for line in lines:
 with open(path, "w", encoding="utf-8") as f:
     f.writelines(out)
 PYEOF
-    if ! grep -q "include \$(LOCAL_PATH)/kernel_build.mk" "$DEV_DIR/Android.mk"; then
-      echo "" >> "$DEV_DIR/Android.mk"
-      echo 'include $(LOCAL_PATH)/kernel_build.mk' >> "$DEV_DIR/Android.mk"
-    fi
-  else
-    cat <<'EOF' > "$DEV_DIR/Android.mk"
-LOCAL_PATH := $(call my-dir)
-include $(LOCAL_PATH)/kernel_build.mk
-EOF
-  fi
 fi
 
 # 12. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
