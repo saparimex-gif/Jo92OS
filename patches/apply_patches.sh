@@ -93,14 +93,69 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 4. Sediakan stub vendor/lineage/config/device_framework_matrix.xml agar VINTF/compatibility matrix tidak gagal
+# 4. Sediakan header media/msm_media_info.h agar QCamera2 / mm-camera-interface tidak error
+if [ -d "$CAM_DIR" ]; then
+  FOUND_MSM_MEDIA=$(find "$AOSP_DIR/hardware" "$AOSP_DIR/vendor" "$AOSP_DIR/kernel" "$AOSP_DIR/system" -name "msm_media_info.h" 2>/dev/null | head -n 1 || true)
+  CAM_INC_ROOT="$CAM_DIR/camera/QCamera2/stack/common"
+  mkdir -p "$CAM_INC_ROOT/media"
+  if [ -n "$FOUND_MSM_MEDIA" ] && [ -f "$FOUND_MSM_MEDIA" ]; then
+    cp "$FOUND_MSM_MEDIA" "$CAM_INC_ROOT/media/msm_media_info.h"
+    echo "Menyalin msm_media_info.h dari $FOUND_MSM_MEDIA"
+  else
+    cat <<'EOF' > "$CAM_INC_ROOT/media/msm_media_info.h"
+#ifndef __MSM_MEDIA_INFO_H__
+#define __MSM_MEDIA_INFO_H__
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+static inline unsigned int VENUS_BUFFER_SIZE(
+    int color_format, int width, int height) {
+  (void)color_format;
+  return (unsigned int)(width * height * 2);
+}
+
+static inline unsigned int VENUS_Y_STRIDE(int color_format, int width) {
+  (void)color_format;
+  return (unsigned int)width;
+}
+
+static inline unsigned int VENUS_UV_STRIDE(int color_format, int width) {
+  (void)color_format;
+  return (unsigned int)width;
+}
+
+static inline unsigned int VENUS_Y_SCANLINES(int color_format, int height) {
+  (void)color_format;
+  return (unsigned int)height;
+}
+
+static inline unsigned int VENUS_UV_SCANLINES(int color_format, int height) {
+  (void)color_format;
+  return (unsigned int)(height / 2);
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __MSM_MEDIA_INFO_H__ */
+EOF
+    echo "Membuat header stub media/msm_media_info.h di $CAM_INC_ROOT/media/msm_media_info.h"
+  fi
+fi
+
+# 5. Sediakan stub vendor/lineage/config/device_framework_matrix.xml agar VINTF/compatibility matrix tidak gagal
 mkdir -p "$LINEAGE_CFG_DIR"
 cat <<'EOF' > "$LINEAGE_CFG_DIR/device_framework_matrix.xml"
 <compatibility-matrix version="1.0" type="framework">
 </compatibility-matrix>
 EOF
 
-# 5. Sediakan file stub com.dsi.ant.antradio_library.xml agar Ninja tidak gagal saat menyalin permission
+# 6. Sediakan file stub com.dsi.ant.antradio_library.xml agar Ninja tidak gagal saat menyalin permission
 mkdir -p "$ANT_PERM_DIR"
 cat <<'EOF' > "$ANT_PERM_DIR/com.dsi.ant.antradio_library.xml"
 <?xml version="1.0" encoding="utf-8"?>
@@ -110,7 +165,7 @@ cat <<'EOF' > "$ANT_PERM_DIR/com.dsi.ant.antradio_library.xml"
 </permissions>
 EOF
 
-# 6. Hindari error AndroidKernelModule.mk di wlan/prima/Android.mk
+# 7. Hindari error AndroidKernelModule.mk di wlan/prima/Android.mk
 if [ -f "$PRIMA_MK" ] && [ ! -f "$AOSP_DIR/device/qcom/common/dlkm/AndroidKernelModule.mk" ]; then
   python3 - "$PRIMA_MK" <<'PYEOF'
 import sys
@@ -131,12 +186,12 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 7. Cegah bentrok modul GPS (libloc_core)
+# 8. Cegah bentrok modul GPS (libloc_core)
 if [ -d "$GPS_HW_DIR" ]; then
   find "$GPS_HW_DIR" -name "Android.mk" -exec sh -c 'printf "# Disabled by JO92OS\n" > "$1"' _ {} \;
 fi
 
-# 8. Bersihkan referensi library & komponen Lineage/QTI yang tidak ada di AOSP murni
+# 9. Bersihkan referensi library & komponen Lineage/QTI yang tidak ada di AOSP murni
 for target_dir in "$DEV_DIR" "$CAM_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
@@ -191,7 +246,7 @@ PYEOF
   fi
 done
 
-# 9. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
+# 10. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
 if [ -d "$CAM_DIR" ]; then
   python3 - "$CAM_DIR" <<'PYEOF'
 import os, re, sys
@@ -220,7 +275,7 @@ for dirpath, _, filenames in os.walk(root):
 PYEOF
 fi
 
-# 10. Bersihkan dependensi modul Lineage di Android.bp
+# 11. Bersihkan dependensi modul Lineage di Android.bp
 for bp_file in \
   "$COMMON_DIR/parts/Android.bp" \
   "$COMMON_DIR/libshim/Android.bp" \
@@ -251,7 +306,7 @@ PYEOF
   fi
 done
 
-# 11. Bersihkan referensi telephony-ext di file .mk dan .bp
+# 12. Bersihkan referensi telephony-ext di file .mk dan .bp
 for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
@@ -289,7 +344,7 @@ PYEOF
   fi
 done
 
-# 12. Komentari include rootdir/kernel_build.mk yang tidak ada di Mi8937/Android.mk
+# 13. Komentari include rootdir/kernel_build.mk yang tidak ada di Mi8937/Android.mk
 mkdir -p "$DEV_DIR/rootdir"
 printf "# Stub by JO92OS\n" > "$DEV_DIR/rootdir/kernel_build.mk"
 if [ -f "$DEV_DIR/Android.mk" ]; then
@@ -310,7 +365,7 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 13. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
+# 14. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -340,13 +395,13 @@ else
   exit 1
 fi
 
-# 14. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
+# 15. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
 fi
 
-# 15. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
+# 16. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -364,7 +419,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
-# 16. Sertakan jo92os.mk di akhir device.mk Mi8937
+# 17. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
