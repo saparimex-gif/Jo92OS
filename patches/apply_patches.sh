@@ -331,8 +331,26 @@ $(JO92OS_KERNEL_BIN):
 endif
 EOF
 
+  # Komentari pemanggilan rootdir/kernel_build.mk yang tidak ada di Mi8937/Android.mk
   if [ -f "$DEV_DIR/Android.mk" ]; then
-    if ! grep -q "kernel_build.mk" "$DEV_DIR/Android.mk"; then
+    python3 - "$DEV_DIR/Android.mk" <<'PYEOF'
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8", errors="replace") as f:
+    lines = f.readlines()
+
+out = []
+for line in lines:
+    if "rootdir/kernel_build.mk" in line and not line.lstrip().startswith("#"):
+        out.append(f"# [JO92OS] {line}")
+    else:
+        out.append(line)
+
+with open(path, "w", encoding="utf-8") as f:
+    f.writelines(out)
+PYEOF
+    if ! grep -q "include \$(LOCAL_PATH)/kernel_build.mk" "$DEV_DIR/Android.mk"; then
       echo "" >> "$DEV_DIR/Android.mk"
       echo 'include $(LOCAL_PATH)/kernel_build.mk' >> "$DEV_DIR/Android.mk"
     fi
