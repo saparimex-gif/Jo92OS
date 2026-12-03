@@ -11,6 +11,7 @@ CAM_DIR="$AOSP_DIR/device/xiaomi/mi8937-camera"
 COMMON_DIR="$AOSP_DIR/device/xiaomi/mithorium-common"
 VEND_DEV_DIR="$AOSP_DIR/vendor/xiaomi/Mi8937"
 VEND_COMMON_DIR="$AOSP_DIR/vendor/xiaomi/mithorium-common"
+GPS_HW_DIR="$AOSP_DIR/hardware/qcom/gps"
 KERNEL_DIR="$AOSP_DIR/kernel/xiaomi/mithorium-4.9"
 
 # 1. Init submodule kernel jika ada
@@ -101,7 +102,13 @@ print("Orphan endif dikomentari:", removed)
 PYEOF
 fi
 
-# 5. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
+# 5. Cegah bentrok modul GPS (libloc_core) antara hardware/qcom/gps dan mithorium-common/gps
+if [ -d "$GPS_HW_DIR" ]; then
+  echo "Menonaktifkan seluruh Android.mk di $GPS_HW_DIR agar tidak bentrok dengan mithorium-common/gps..."
+  find "$GPS_HW_DIR" -name "Android.mk" -exec sh -c 'printf "# Disabled by JO92OS\n" > "$1"' _ {} \;
+fi
+
+# 6. Perbaiki C_INCLUDES yang diawali '/' langsung pada mi8937-camera
 if [ -d "$CAM_DIR" ]; then
   echo "Memperbaiki path C_INCLUDES ilegal di $CAM_DIR..."
   python3 - "$CAM_DIR" <<'PYEOF'
@@ -139,7 +146,7 @@ print("File camera .mk diperbaiki:", patched)
 PYEOF
 fi
 
-# 6. Bersihkan dependensi modul Lineage di Android.bp
+# 7. Bersihkan dependensi modul Lineage di Android.bp
 for bp_file in \
   "$COMMON_DIR/parts/Android.bp" \
   "$COMMON_DIR/libshim/Android.bp" \
@@ -170,7 +177,7 @@ PYEOF
   fi
 done
 
-# 7. Bersihkan referensi telephony-ext di file .mk dan .bp pada device & vendor Mi8937/mithorium
+# 8. Bersihkan referensi telephony-ext di file .mk dan .bp pada device & vendor Mi8937/mithorium
 for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
@@ -218,7 +225,7 @@ PYEOF
   fi
 done
 
-# 8. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
+# 9. Buat produk AOSP murni aosp_Mi8937.mk & daftarkan ke AndroidProducts.mk
 if [ -d "$DEV_DIR" ]; then
   cat <<'EOF' > "$DEV_DIR/aosp_Mi8937.mk"
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_minimal.mk)
@@ -249,14 +256,14 @@ else
   exit 1
 fi
 
-# 9. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
+# 10. Salin bootanimation.zip jika tersedia di overlay/JO92OS/
 if [ -f "$OVERLAY_DIR/bootanimation.zip" ]; then
   mkdir -p "$AOSP_DIR/vendor/jo92os/prebuilt/media"
   cp "$OVERLAY_DIR/bootanimation.zip" "$AOSP_DIR/vendor/jo92os/prebuilt/media/bootanimation.zip"
   echo "bootanimation.zip JO92OS disalin."
 fi
 
-# 10. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
+# 11. Buat makefile JO92OS untuk properti & optimasi low-RAM ugglite (RAM 2GB)
 mkdir -p "$AOSP_DIR/vendor/jo92os"
 cat <<'EOF' > "$AOSP_DIR/vendor/jo92os/jo92os.mk"
 PRODUCT_SYSTEM_PROPERTIES += \
@@ -274,7 +281,7 @@ PRODUCT_COPY_FILES += \
 endif
 EOF
 
-# 11. Sertakan jo92os.mk di akhir device.mk Mi8937
+# 12. Sertakan jo92os.mk di akhir device.mk Mi8937
 for dev_mk in \
   "$AOSP_DIR/device/xiaomi/ugglite/device.mk" \
   "$AOSP_DIR/device/xiaomi/Mi8937/ugglite.mk" \
