@@ -331,7 +331,10 @@ $(JO92OS_KERNEL_BIN):
 endif
 EOF
 
-  # Komentari pemanggilan rootdir/kernel_build.mk yang tidak ada di Mi8937/Android.mk
+  # Buat stub kosong rootdir/kernel_build.mk dan komentari include lama yang mengarah ke rootdir/kernel_build.mk
+  mkdir -p "$DEV_DIR/rootdir"
+  printf "# Stub by JO92OS\n" > "$DEV_DIR/rootdir/kernel_build.mk"
+
   if [ -f "$DEV_DIR/Android.mk" ]; then
     python3 - "$DEV_DIR/Android.mk" <<'PYEOF'
 import sys
