@@ -128,14 +128,20 @@ if [ -d "$GPS_HW_DIR" ]; then
   find "$GPS_HW_DIR" -name "Android.mk" -exec sh -c 'printf "# Disabled by JO92OS\n" > "$1"' _ {} \;
 fi
 
-# 7. Bersihkan referensi libgui_vendor dan libqti_vndfwk_detect pada Android.mk / Android.bp
-for target_dir in "$DEV_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
+# 7. Bersihkan referensi libgui_vendor, libqti_vndfwk_detect, dan libqdMetaData pada Android.mk / Android.bp
+for target_dir in "$DEV_DIR" "$CAM_DIR" "$COMMON_DIR" "$VEND_DEV_DIR" "$VEND_COMMON_DIR"; do
   if [ -d "$target_dir" ]; then
     python3 - "$target_dir" <<'PYEOF'
 import os, re, sys
 
 root = sys.argv[1]
-bad_tokens = ["libgui_vendor", "libqti_vndfwk_detect", "qti_vndfwk_detect"]
+bad_tokens = [
+    "libgui_vendor",
+    "libqti_vndfwk_detect",
+    "qti_vndfwk_detect",
+    "libqdMetaData",
+    "qdMetaData",
+]
 
 for dirpath, _, filenames in os.walk(root):
     for fn in filenames:
@@ -223,6 +229,7 @@ for mod in [
     r'vendor\.lineage\.touch@1\.0',
     r'telephony-ext',
     r'libqti_vndfwk_detect',
+    r'libqdMetaData',
 ]:
     content = re.sub(r'\s*"' + mod + r'",?', '', content)
 
