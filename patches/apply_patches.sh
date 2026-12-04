@@ -3,8 +3,9 @@ set -euo pipefail
 
 AOSP_DIR="${1:?Path AOSP wajib diisi}"
 OVERLAY_DIR="${2:?Path overlay wajib diisi}"
+SKIP_CAMERA="${SKIP_CAMERA:-0}"
 
-echo "=== Menerapkan patch JO92OS (paket tambalan menyeluruh) ==="
+echo "=== Menerapkan patch JO92OS (mode perbaiki satu-satu) ==="
 
 DEV_DIR="$AOSP_DIR/device/xiaomi/Mi8937"
 CAM_DIR="$AOSP_DIR/device/xiaomi/mi8937-camera"
@@ -93,7 +94,7 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 4. Sediakan header media/msm_media_info.h dan media/msmb_camera-legacy.h agar QCamera2 tidak error
+# 4. Sediakan header media/msm_media_info.h, media/msmb_camera-legacy.h, dan media/msmb_isp-legacy.h
 if [ -d "$CAM_DIR" ]; then
   CAM_INC_ROOT="$CAM_DIR/camera/QCamera2/stack/common"
   mkdir -p "$CAM_INC_ROOT/media"
@@ -101,7 +102,6 @@ if [ -d "$CAM_DIR" ]; then
   FOUND_MSM_MEDIA=$(find "$AOSP_DIR/hardware" "$AOSP_DIR/vendor" "$AOSP_DIR/kernel" "$AOSP_DIR/system" -name "msm_media_info.h" 2>/dev/null | head -n 1 || true)
   if [ -n "$FOUND_MSM_MEDIA" ] && [ -f "$FOUND_MSM_MEDIA" ]; then
     cp "$FOUND_MSM_MEDIA" "$CAM_INC_ROOT/media/msm_media_info.h"
-    echo "Menyalin msm_media_info.h dari $FOUND_MSM_MEDIA"
   else
     cat <<'EOF' > "$CAM_INC_ROOT/media/msm_media_info.h"
 #ifndef __MSM_MEDIA_INFO_H__
@@ -145,13 +145,11 @@ static inline unsigned int VENUS_UV_SCANLINES(int color_format, int height) {
 
 #endif /* __MSM_MEDIA_INFO_H__ */
 EOF
-    echo "Membuat header stub media/msm_media_info.h di $CAM_INC_ROOT/media/msm_media_info.h"
   fi
 
   FOUND_MSMB_CAM=$(find "$AOSP_DIR/hardware" "$AOSP_DIR/vendor" "$AOSP_DIR/kernel" "$AOSP_DIR/system" -name "msmb_camera-legacy.h" -o -name "msmb_camera.h" 2>/dev/null | head -n 1 || true)
   if [ -n "$FOUND_MSMB_CAM" ] && [ -f "$FOUND_MSMB_CAM" ]; then
     cp "$FOUND_MSMB_CAM" "$CAM_INC_ROOT/media/msmb_camera-legacy.h"
-    echo "Menyalin msmb_camera-legacy.h dari $FOUND_MSMB_CAM"
   else
     cat <<'EOF' > "$CAM_INC_ROOT/media/msmb_camera-legacy.h"
 #ifndef __MSMB_CAMERA_LEGACY_H__
@@ -185,18 +183,52 @@ struct msm_v4l2_event_data {
 
 #endif /* __MSMB_CAMERA_LEGACY_H__ */
 EOF
-    echo "Membuat header stub media/msmb_camera-legacy.h di $CAM_INC_ROOT/media/msmb_camera-legacy.h"
+  fi
+
+  FOUND_MSMB_ISP=$(find "$AOSP_DIR/hardware" "$AOSP_DIR/vendor" "$AOSP_DIR/kernel" "$AOSP_DIR/system" -name "msmb_isp-legacy.h" -o -name "msmb_isp.h" 2>/dev/null | head -n 1 || true)
+  if [ -n "$FOUND_MSMB_ISP" ] && [ -f "$FOUND_MSMB_ISP" ]; then
+    cp "$FOUND_MSMB_ISP" "$CAM_INC_ROOT/media/msmb_isp-legacy.h"
+  else
+    cat <<'EOF' > "$CAM_INC_ROOT/media/msmb_isp-legacy.h"
+#ifndef __MSMB_ISP_LEGACY_H__
+#define __MSMB_ISP_LEGACY_H__
+
+#include <stdint.h>
+#include <sys/ioctl.h>
+#include <linux/videodev2.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct msm_vfe_cfg_cmd2 {
+  uint16_t num_cfg;
+  uint16_t cmd_len;
+  void *cfg_data;
+  void *cmd_buf;
+};
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __MSMB_ISP_LEGACY_H__ */
+EOF
+  fi
+
+  if [ "$SKIP_CAMERA" = "1" ]; then
+    find "$CAM_DIR" -name "Android.mk" -exec sh -c 'printf "# Temporarily disabled by JO92OS\n" > "$1"' _ {} \;
   fi
 fi
 
-# 5. Sediakan stub vendor/lineage/config/device_framework_matrix.xml agar VINTF/compatibility matrix tidak gagal
+# 5. Sediakan stub vendor/lineage/config/device_framework_matrix.xml
 mkdir -p "$LINEAGE_CFG_DIR"
 cat <<'EOF' > "$LINEAGE_CFG_DIR/device_framework_matrix.xml"
 <compatibility-matrix version="1.0" type="framework">
 </compatibility-matrix>
 EOF
 
-# 6. Sediakan file stub com.dsi.ant.antradio_library.xml agar Ninja tidak gagal saat menyalin permission
+# 6. Sediakan file stub com.dsi.ant.antradio_library.xml
 mkdir -p "$ANT_PERM_DIR"
 cat <<'EOF' > "$ANT_PERM_DIR/com.dsi.ant.antradio_library.xml"
 <?xml version="1.0" encoding="utf-8"?>
@@ -215,12 +247,10 @@ path = sys.argv[1]
 with open(path, "r", encoding="utf-8", errors="replace") as f:
     lines = f.readlines()
 
-out = []
-for line in lines:
-    if "AndroidKernelModule.mk" in line and not line.lstrip().startswith("#"):
-        out.append(f"# [JO92OS] {line}")
-    else:
-        out.append(line)
+out = [
+    f"# [JO92OS] {line}" if ("AndroidKernelModule.mk" in line and not line.lstrip().startswith("#")) else line
+    for line in lines
+]
 
 with open(path, "w", encoding="utf-8") as f:
     f.writelines(out)
