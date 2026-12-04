@@ -93,11 +93,12 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 fi
 
-# 4. Sediakan header media/msm_media_info.h agar QCamera2 / mm-camera-interface tidak error
+# 4. Sediakan header media/msm_media_info.h dan media/msmb_camera-legacy.h agar QCamera2 tidak error
 if [ -d "$CAM_DIR" ]; then
-  FOUND_MSM_MEDIA=$(find "$AOSP_DIR/hardware" "$AOSP_DIR/vendor" "$AOSP_DIR/kernel" "$AOSP_DIR/system" -name "msm_media_info.h" 2>/dev/null | head -n 1 || true)
   CAM_INC_ROOT="$CAM_DIR/camera/QCamera2/stack/common"
   mkdir -p "$CAM_INC_ROOT/media"
+
+  FOUND_MSM_MEDIA=$(find "$AOSP_DIR/hardware" "$AOSP_DIR/vendor" "$AOSP_DIR/kernel" "$AOSP_DIR/system" -name "msm_media_info.h" 2>/dev/null | head -n 1 || true)
   if [ -n "$FOUND_MSM_MEDIA" ] && [ -f "$FOUND_MSM_MEDIA" ]; then
     cp "$FOUND_MSM_MEDIA" "$CAM_INC_ROOT/media/msm_media_info.h"
     echo "Menyalin msm_media_info.h dari $FOUND_MSM_MEDIA"
@@ -145,6 +146,46 @@ static inline unsigned int VENUS_UV_SCANLINES(int color_format, int height) {
 #endif /* __MSM_MEDIA_INFO_H__ */
 EOF
     echo "Membuat header stub media/msm_media_info.h di $CAM_INC_ROOT/media/msm_media_info.h"
+  fi
+
+  FOUND_MSMB_CAM=$(find "$AOSP_DIR/hardware" "$AOSP_DIR/vendor" "$AOSP_DIR/kernel" "$AOSP_DIR/system" -name "msmb_camera-legacy.h" -o -name "msmb_camera.h" 2>/dev/null | head -n 1 || true)
+  if [ -n "$FOUND_MSMB_CAM" ] && [ -f "$FOUND_MSMB_CAM" ]; then
+    cp "$FOUND_MSMB_CAM" "$CAM_INC_ROOT/media/msmb_camera-legacy.h"
+    echo "Menyalin msmb_camera-legacy.h dari $FOUND_MSMB_CAM"
+  else
+    cat <<'EOF' > "$CAM_INC_ROOT/media/msmb_camera-legacy.h"
+#ifndef __MSMB_CAMERA_LEGACY_H__
+#define __MSMB_CAMERA_LEGACY_H__
+
+#include <stdint.h>
+#include <sys/ioctl.h>
+#include <linux/videodev2.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct msm_v4l2_event_data {
+  uint32_t command;
+  uint32_t status;
+  uint32_t session_id;
+  uint32_t stream_id;
+  uint32_t map_ioctl_ops;
+  uint32_t map_buf_idx;
+  uint32_t alloc_ioctl_ops;
+  uint32_t v4l2_event_type;
+  uint32_t v4l2_event_id;
+  uint32_t handle;
+  uint32_t data[16];
+};
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __MSMB_CAMERA_LEGACY_H__ */
+EOF
+    echo "Membuat header stub media/msmb_camera-legacy.h di $CAM_INC_ROOT/media/msmb_camera-legacy.h"
   fi
 fi
 
