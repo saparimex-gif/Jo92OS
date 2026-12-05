@@ -11,6 +11,10 @@ on:
         description: "Target build (droid atau otapackage)"
         required: true
         default: "droid"
+      jobs_count:
+        description: "Jumlah job paralel make (contoh: 2 atau 1 untuk hemat RAM)"
+        required: true
+        default: "2"
 
 jobs:
   build:
@@ -80,6 +84,7 @@ jobs:
           ALLOW_MISSING_DEPENDENCIES: "true"
           BUILD_VARIANT: "${{ github.event.inputs.build_variant }}"
           BUILD_TARGET: "${{ github.event.inputs.build_target }}"
+          JOBS_COUNT: "${{ github.event.inputs.jobs_count }}"
         run: |
           cd ~/aosp
           ccache -M 10G
@@ -88,7 +93,20 @@ jobs:
           mkdir -p out/target/product/ugglite_aosp
           : > out/target/product/ugglite_aosp/kernel
 
-          make "${BUILD_TARGET}" -j$(nproc --all)
+          free -h || true
+          df -h || true
+
+          set +e
+          make "${BUILD_TARGET}" -j"${JOBS_COUNT}" 2>&1 | tee /tmp/jo92os_build.log
+          BUILD_RC=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$BUILD_RC" -ne 0 ]; then
+            echo "=== [JO92OS] Cuplikan error di sekitar art_field / art_method / FAILED ==="
+            grep -n -C 15 -E "art_field\.cc|art_method\.cc|FAILED:|error:" /tmp/jo92os_build.log | tail -n 120 || true
+            dmesg -T 2>/dev/null | grep -iE "oom|killed process|segfault" | tail -n 30 || true
+            exit "$BUILD_RC"
+          fi
 
       - name: Upload build artifacts
         if: always()
@@ -98,4 +116,5 @@ jobs:
           path: |
             ~/aosp/out/target/product/ugglite_aosp/*ota*.zip
             ~/aosp/out/target/product/ugglite_aosp/*.img
+            /tmp/jo92os_build.log
           if-no-files-found: ignore
