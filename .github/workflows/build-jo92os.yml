@@ -8,9 +8,9 @@ on:
         required: true
         default: "userdebug"
       build_target:
-        description: "Target build (otapackage atau droid)"
+        description: "Target build (droid atau otapackage)"
         required: true
-        default: "otapackage"
+        default: "droid"
 
 jobs:
   build:
@@ -84,9 +84,9 @@ jobs:
           cd ~/aosp
           ccache -M 10G
           source build/envsetup.sh
-          lunch aosp_Mi8937-${BUILD_VARIANT}
-          mkdir -p out/target/product/Mi8937
-          : > out/target/product/Mi8937/kernel
+          lunch aosp_ugglite_aosp-${BUILD_VARIANT}
+          mkdir -p out/target/product/ugglite_aosp
+          : > out/target/product/ugglite_aosp/kernel
 
           make "${BUILD_TARGET}" -j$(nproc --all)
 
@@ -96,6 +96,6 @@ jobs:
         with:
           name: JO92OS-ugglite-out
           path: |
-            ~/aosp/out/target/product/Mi8937/*ota*.zip
-            ~/aosp/out/target/product/Mi8937/*.img
+            ~/aosp/out/target/product/ugglite_aosp/*ota*.zip
+            ~/aosp/out/target/product/ugglite_aosp/*.img
           if-no-files-found: ignore
