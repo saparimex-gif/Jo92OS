@@ -13,10 +13,10 @@ KERNEL_DIR="$AOSP_DIR/kernel/xiaomi/mithorium-4.9"
 
 mkdir -p "$DEV_AOSP_DIR" "$VEND_AOSP_DIR" "$JO92OS_DIR"
 
-# 1. Buat BoardConfig.mk minimal berbasis ARMv8-A / Cortex-A53 (32-bit binder/userspace aman untuk AOSP dasar)
+# 1. Buat BoardConfig.mk minimal (TARGET_ARCH_VARIANT wajib armv8-a untuk AOSP 11 arm)
 cat <<'EOF' > "$DEV_AOSP_DIR/BoardConfig.mk"
 TARGET_ARCH := arm
-TARGET_ARCH_VARIANT := armv7-a-neon
+TARGET_ARCH_VARIANT := armv8-a
 TARGET_CPU_ABI := armeabi-v7a
 TARGET_CPU_ABI2 := armeabi
 TARGET_CPU_VARIANT := cortex-a53
