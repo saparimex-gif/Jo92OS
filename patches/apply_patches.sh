@@ -13,6 +13,41 @@ KERNEL_DIR="$AOSP_DIR/kernel/xiaomi/mithorium-4.9"
 
 mkdir -p "$DEV_AOSP_DIR" "$VEND_AOSP_DIR" "$JO92OS_DIR"
 
+# 0. Patch kompatibilitas host glibc >= 2.34 (SIGSTKSZ dinamis) pada ART fault_handler.cc
+FAULT_HANDLER_CC="$AOSP_DIR/art/runtime/fault_handler.cc"
+if [ -f "$FAULT_HANDLER_CC" ]; then
+  python3 - "$FAULT_HANDLER_CC" <<'PYEOF'
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8", errors="replace") as f:
+    content = f.read()
+
+marker = "// [JO92OS_SIGSTKSZ_PATCH]"
+if marker not in content and "SIGSTKSZ" in content:
+    patch_header = f"""{marker}
+#include <signal.h>
+#ifdef SIGSTKSZ
+#undef SIGSTKSZ
+#endif
+#define SIGSTKSZ 32768
+"""
+    lines = content.splitlines(keepends=True)
+    inserted = False
+    out = []
+    for line in lines:
+        out.append(line)
+        if not inserted and "#include <signal.h>" in line:
+            out.append(patch_header)
+            inserted = True
+    if not inserted:
+        out.insert(0, patch_header)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("".join(out))
+    print("Berhasil menambal SIGSTKSZ pada art/runtime/fault_handler.cc")
+PYEOF
+fi
+
 # 1. Buat BoardConfig.mk minimal (TARGET_ARCH_VARIANT wajib armv8-a untuk AOSP 11 arm)
 cat <<'EOF' > "$DEV_AOSP_DIR/BoardConfig.mk"
 TARGET_ARCH := arm
